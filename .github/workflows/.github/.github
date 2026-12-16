@@ -1,0 +1,39 @@
+
+name: Construire XSET
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Télécharger le projet
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Décompresser le projet
+        shell: pwsh
+        run: |
+          Expand-Archive -Path "$env:GITHUB_WORKSPACE\XSET_Launcher_Project.zip" -DestinationPath "$env:GITHUB_WORKSPACE\xset" -Force
+          $package = Get-ChildItem "$env:GITHUB_WORKSPACE\xset" -Filter package.json -Recurse | Select-Object -First 1
+          if (-not $package) { throw "package.json introuvable" }
+          "PROJECT_DIR=$($package.DirectoryName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Installer les dépendances
+        run: npm install
+        working-directory: ${{ env.PROJECT_DIR }}
+
+      - name: Construire XSET
+        run: npx electron-builder --win
+        working-directory: ${{ env.PROJECT_DIR }}
+
+      - name: Récupérer le fichier
+        uses: actions/upload-artifact@v4
+        with:
+          name: XSET-Windows
+          path: xset/**/dist/*.exe
